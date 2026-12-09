@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"github.com/PodySIN/task-5/pkg/conveyer"
 	"github.com/PodySIN/task-5/pkg/handlers"
@@ -11,6 +12,13 @@ import (
 const bufferSize = 5
 
 func main() {
+	if err := run(); err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	pipeline := conveyer.New(bufferSize)
 
 	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "src", "mid")
@@ -20,36 +28,31 @@ func main() {
 	items := []string{"hello", "world", "foo", "bar", "baz"}
 	for _, item := range items {
 		if err := pipeline.Send("src", item); err != nil {
-			fmt.Println("failed to send message", item, "to channel src:", err)
-
-			return
+			return fmt.Errorf("send %q: %w", item, err)
 		}
 	}
 
-	ctx, cancel := context.WithCancel(context.TODO())
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	errCh := make(chan error, 1)
+
 	go func() { errCh <- pipeline.Run(ctx) }()
 
 	for range items {
 		res, err := pipeline.Recv("final")
 		if err != nil {
-			fmt.Println("failed to receive message from channel final:", err)
-
-			return
+			return fmt.Errorf("recv: %w", err)
 		}
 
 		if res == conveyer.Undefined {
 			break
 		}
 
-		fmt.Println(res)
+		_, _ = fmt.Fprintln(os.Stdout, res)
 	}
 
 	cancel()
 
-	if err := <-errCh; err != nil {
-		fmt.Println("pipeline stopped with error:", err)
-	}
+	return <-errCh
 }
