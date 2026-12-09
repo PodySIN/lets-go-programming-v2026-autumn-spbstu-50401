@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/PodySIN/task-5/pkg/conveyer"
 	"github.com/PodySIN/task-5/pkg/handlers"
@@ -12,16 +11,16 @@ import (
 const bufferSize = 5
 
 func main() {
-	c := conveyer.New(bufferSize)
+	pipeline := conveyer.New(bufferSize)
 
-	c.RegisterDecorator(handlers.PrefixDecoratorFunc, "src", "mid")
-	c.RegisterSeparator(handlers.SeparatorFunc, "mid", []string{"out1", "out2"})
-	c.RegisterMultiplexer(handlers.MultiplexerFunc, []string{"out1", "out2"}, "final")
+	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "src", "mid")
+	pipeline.RegisterSeparator(handlers.SeparatorFunc, "mid", []string{"out1", "out2"})
+	pipeline.RegisterMultiplexer(handlers.MultiplexerFunc, []string{"out1", "out2"}, "final")
 
 	items := []string{"hello", "world", "foo", "bar", "baz"}
 	for _, item := range items {
-		if err := c.Send("src", item); err != nil {
-			fmt.Fprintln(os.Stdout, "send:", err)
+		if err := pipeline.Send("src", item); err != nil {
+			fmt.Printf("failed to send message %q to channel %q: %v\n", item, "src", err)
 
 			return
 		}
@@ -31,22 +30,22 @@ func main() {
 	defer cancel()
 
 	errCh := make(chan error, 1)
-	go func() { errCh <- c.Run(ctx) }()
+	go func() { errCh <- pipeline.Run(ctx) }()
 
 	for range items {
-		res, err := c.Recv("final")
+		res, err := pipeline.Recv("final")
 		if err != nil {
-			fmt.Fprintln(os.Stdout, "recv:", err)
+			fmt.Printf("failed to receive message from channel %q: %v\n", "final", err)
 
 			return
 		}
 
-		fmt.Fprintf(os.Stdout, "recv: %q\n", res)
+		fmt.Printf("recv: %q\n", res)
 	}
 
 	cancel()
 
 	if err := <-errCh; err != nil {
-		fmt.Fprintln(os.Stdout, "run:", err)
+		fmt.Printf("conveyer stopped with error: %v\n", err)
 	}
 }
