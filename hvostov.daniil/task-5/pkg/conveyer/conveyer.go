@@ -34,3 +34,23 @@ func New(size int) *Conveyer {
 		done:  make(chan struct{}),
 	}
 }
+
+func (c *Conveyer) getOrCreate(id string) chan string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	channel, ok := c.chans[id]
+	if !ok {
+		channel = make(chan string, c.size)
+		c.chans[id] = channel
+	}
+
+	return channel
+}
+
+func (c *Conveyer) addHandler(handler func(ctx context.Context) error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.handlers = append(c.handlers, handler)
+}
