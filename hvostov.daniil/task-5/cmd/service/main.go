@@ -3,13 +3,16 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"github.com/PodySIN/task-5/pkg/conveyer"
 	"github.com/PodySIN/task-5/pkg/handlers"
 )
 
+const bufferSize = 5
+
 func main() {
-	c := conveyer.New(5)
+	c := conveyer.New(bufferSize)
 
 	c.RegisterDecorator(handlers.PrefixDecoratorFunc, "src", "mid")
 	c.RegisterSeparator(handlers.SeparatorFunc, "mid", []string{"out1", "out2"})
@@ -18,7 +21,8 @@ func main() {
 	items := []string{"hello", "world", "foo", "bar", "baz"}
 	for _, item := range items {
 		if err := c.Send("src", item); err != nil {
-			fmt.Println("send:", err)
+			fmt.Fprintln(os.Stdout, "send:", err)
+
 			return
 		}
 	}
@@ -26,14 +30,23 @@ func main() {
 	ctx, cancel := context.WithCancel(context.TODO())
 	defer cancel()
 
-	go c.Run(ctx)
+	errCh := make(chan error, 1)
+	go func() { errCh <- c.Run(ctx) }()
 
 	for range items {
 		res, err := c.Recv("final")
 		if err != nil {
-			fmt.Println("recv:", err)
+			fmt.Fprintln(os.Stdout, "recv:", err)
+
 			return
 		}
-		fmt.Printf("recv: %q\n", res)
+
+		fmt.Fprintf(os.Stdout, "recv: %q\n", res)
+	}
+
+	cancel()
+
+	if err := <-errCh; err != nil {
+		fmt.Fprintln(os.Stdout, "run:", err)
 	}
 }
