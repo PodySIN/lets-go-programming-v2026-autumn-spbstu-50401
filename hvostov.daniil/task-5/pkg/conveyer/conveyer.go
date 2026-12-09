@@ -155,3 +155,41 @@ func (c *Conveyer) closeAll() {
 		close(channel)
 	}
 }
+
+func (c *Conveyer) Send(input string, data string) error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	channel, ok := c.chans[input]
+	if !ok {
+		return ErrChanNotFound
+	}
+
+	if c.stopped {
+		return ErrStopped
+	}
+
+	select {
+	case <-c.done:
+		return ErrStopped
+	case channel <- data:
+		return nil
+	}
+}
+
+func (c *Conveyer) Recv(output string) (string, error) {
+	c.mu.RLock()
+	channel, ok := c.chans[output]
+	c.mu.RUnlock()
+
+	if !ok {
+		return "", ErrChanNotFound
+	}
+
+	data, ok := <-channel
+	if !ok {
+		return Undefined, nil
+	}
+
+	return data, nil
+}
