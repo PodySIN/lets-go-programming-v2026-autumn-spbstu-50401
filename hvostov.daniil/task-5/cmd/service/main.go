@@ -20,7 +20,7 @@ func main() {
 	items := []string{"hello", "world", "foo", "bar", "baz"}
 	for _, item := range items {
 		if err := pipeline.Send("src", item); err != nil {
-			fmt.Printf("failed to send message %q to channel %q: %v\n", item, "src", err)
+			fmt.Println("failed to send message", item, "to channel src:", err)
 
 			return
 		}
@@ -35,17 +35,21 @@ func main() {
 	for range items {
 		res, err := pipeline.Recv("final")
 		if err != nil {
-			fmt.Printf("failed to receive message from channel %q: %v\n", "final", err)
+			fmt.Println("failed to receive message from channel final:", err)
 
 			return
 		}
 
-		fmt.Printf("recv: %q\n", res)
+		if res == conveyer.Undefined {
+			break
+		}
+
+		fmt.Println(res)
 	}
 
 	cancel()
 
 	if err := <-errCh; err != nil {
-		fmt.Printf("conveyer stopped with error: %v\n", err)
+		fmt.Println("pipeline stopped with error:", err)
 	}
 }
