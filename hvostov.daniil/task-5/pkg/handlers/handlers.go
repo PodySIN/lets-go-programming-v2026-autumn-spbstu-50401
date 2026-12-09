@@ -44,3 +44,30 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 		}
 	}
 }
+
+func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
+	if len(outputs) == 0 {
+		return ErrNoOutputChans
+	}
+
+	count := 0
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case item, ok := <-input:
+			if !ok {
+				return nil
+			}
+
+			select {
+			case <-ctx.Done():
+				return nil
+			case outputs[count%len(outputs)] <- item:
+			}
+
+			count++
+		}
+	}
+}
