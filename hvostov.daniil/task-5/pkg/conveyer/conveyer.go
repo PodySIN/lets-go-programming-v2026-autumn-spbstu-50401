@@ -54,3 +54,49 @@ func (c *Conveyer) addHandler(handler func(ctx context.Context) error) {
 
 	c.handlers = append(c.handlers, handler)
 }
+
+func (c *Conveyer) RegisterDecorator(
+	fn func(ctx context.Context, input chan string, output chan string) error,
+	input string,
+	output string,
+) {
+	in, out := c.getOrCreate(input), c.getOrCreate(output)
+
+	c.addHandler(func(ctx context.Context) error {
+		return fn(ctx, in, out)
+	})
+}
+
+func (c *Conveyer) RegisterMultiplexer(
+	fn func(ctx context.Context, inputs []chan string, output chan string) error,
+	inputs []string,
+	output string,
+) {
+	ins := make([]chan string, 0, len(inputs))
+	for _, id := range inputs {
+		ins = append(ins, c.getOrCreate(id))
+	}
+
+	out := c.getOrCreate(output)
+
+	c.addHandler(func(ctx context.Context) error {
+		return fn(ctx, ins, out)
+	})
+}
+
+func (c *Conveyer) RegisterSeparator(
+	fn func(ctx context.Context, input chan string, outputs []chan string) error,
+	input string,
+	outputs []string,
+) {
+	in := c.getOrCreate(input)
+
+	outs := make([]chan string, 0, len(outputs))
+	for _, id := range outputs {
+		outs = append(outs, c.getOrCreate(id))
+	}
+
+	c.addHandler(func(ctx context.Context) error {
+		return fn(ctx, in, outs)
+	})
+}
