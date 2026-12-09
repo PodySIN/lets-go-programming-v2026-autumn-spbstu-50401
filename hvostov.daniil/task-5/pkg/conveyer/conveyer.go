@@ -54,3 +54,104 @@ func (c *Conveyer) addHandler(handler func(ctx context.Context) error) {
 
 	c.handlers = append(c.handlers, handler)
 }
+
+func (c *Conveyer) RegisterDecorator(
+	fn func(ctx context.Context, input chan string, output chan string) error,
+	input string,
+	output string,
+) {
+	in, out := c.getOrCreate(input), c.getOrCreate(output)
+
+	c.addHandler(func(ctx context.Context) error {
+		return fn(ctx, in, out)
+	})
+}
+
+func (c *Conveyer) RegisterMultiplexer(
+	fn func(ctx context.Context, inputs []chan string, output chan string) error,
+	inputs []string,
+	output string,
+) {
+	ins := make([]chan string, 0, len(inputs))
+	for _, id := range inputs {
+		ins = append(ins, c.getOrCreate(id))
+	}
+
+	out := c.getOrCreate(output)
+
+	c.addHandler(func(ctx context.Context) error {
+		return fn(ctx, ins, out)
+	})
+}
+
+func (c *Conveyer) RegisterSeparator(
+	fn func(ctx context.Context, input chan string, outputs []chan string) error,
+	input string,
+	outputs []string,
+) {
+	in := c.getOrCreate(input)
+
+	outs := make([]chan string, 0, len(outputs))
+	for _, id := range outputs {
+		outs = append(outs, c.getOrCreate(id))
+	}
+
+	c.addHandler(func(ctx context.Context) error {
+		return fn(ctx, in, outs)
+	})
+}
+
+func (c *Conveyer) Run(ctx context.Context) error {
+	c.mu.RLock()
+	handlers := make([]func(ctx context.Context) error, len(c.handlers))
+	copy(handlers, c.handlers)
+	c.mu.RUnlock()
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	errCh := make(chan error, len(handlers))
+
+	var waitGroup sync.WaitGroup
+
+	for _, handler := range handlers {
+		waitGroup.Add(1)
+
+		go func() {
+			defer waitGroup.Done()
+
+			if err := handler(ctx); err != nil {
+				errCh <- err
+
+				cancel()
+			}
+		}()
+	}
+
+	waitGroup.Wait()
+	c.closeAll()
+
+	select {
+	case err := <-errCh:
+		return err
+	default:
+		return nil
+	}
+}
+
+func (c *Conveyer) closeAll() {
+	c.closeOnce.Do(func() { close(c.done) })
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.stopped {
+		return
+	}
+
+	c.stopped = true
+
+	for _, channel := range c.chans {
+		close(channel)
+	}
+}
