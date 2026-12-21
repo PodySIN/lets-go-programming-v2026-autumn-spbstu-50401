@@ -1,4 +1,4 @@
-package db
+package db_test
 
 import (
 	"errors"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/PodySIN/task-6/internal/db"
 	"github.com/stretchr/testify/require"
 )
 
@@ -17,7 +18,7 @@ var (
 type methodCase struct {
 	name   string
 	query  string
-	method func(DBService) ([]string, error)
+	method func(db.DBService) ([]string, error)
 }
 
 func methods() []methodCase {
@@ -25,12 +26,12 @@ func methods() []methodCase {
 		{
 			name:   "GetNames",
 			query:  "SELECT name FROM users",
-			method: DBService.GetNames,
+			method: db.DBService.GetNames,
 		},
 		{
 			name:   "GetUniqueNames",
 			query:  "SELECT DISTINCT name FROM users",
-			method: DBService.GetUniqueNames,
+			method: db.DBService.GetUniqueNames,
 		},
 	}
 }
@@ -40,11 +41,9 @@ func TestNew(t *testing.T) {
 
 	sqlDB, _, err := sqlmock.New()
 	require.NoError(t, err)
-
 	defer sqlDB.Close()
 
-	service := New(sqlDB)
-
+	service := db.New(sqlDB)
 	require.Equal(t, sqlDB, service.DB)
 }
 
@@ -52,7 +51,6 @@ func TestDBService_Methods(t *testing.T) {
 	t.Parallel()
 
 	for _, m := range methods() {
-
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -113,27 +111,23 @@ func TestDBService_Methods(t *testing.T) {
 			}
 
 			for _, tc := range tests {
-
 				t.Run(tc.name, func(t *testing.T) {
 					t.Parallel()
 
 					sqlDB, mock, err := sqlmock.New()
 					require.NoError(t, err)
-
 					defer sqlDB.Close()
 
 					tc.setup(mock, m.query)
 
-					got, err := m.method(New(sqlDB))
+					got, err := m.method(db.New(sqlDB))
 
 					if tc.wantErr != "" {
 						require.Error(t, err)
 						require.Contains(t, err.Error(), tc.wantErr)
-
 						if tc.errIs != nil {
 							require.ErrorIs(t, err, tc.errIs)
 						}
-
 						require.Nil(t, got)
 						require.NoError(t, mock.ExpectationsWereMet())
 

@@ -1,10 +1,11 @@
-package wifi
+package wifi_test
 
 import (
 	"errors"
 	"net"
 	"testing"
 
+	"github.com/PodySIN/task-6/internal/wifi"
 	mdwifi "github.com/mdlayher/wifi"
 	"github.com/stretchr/testify/require"
 )
@@ -13,16 +14,18 @@ var errInterfaces = errors.New("interfaces error")
 
 func mustParseMAC(t *testing.T, s string) net.HardwareAddr {
 	t.Helper()
+
 	addr, err := net.ParseMAC(s)
 	require.NoError(t, err)
+
 	return addr
 }
 
 func TestNew(t *testing.T) {
 	t.Parallel()
 
-	handle := NewMockWifiHandle(t)
-	service := New(handle)
+	handle := wifi.NewMockWifiHandle(t)
+	service := wifi.New(handle)
 	require.Equal(t, handle, service.WiFi)
 }
 
@@ -63,15 +66,16 @@ func TestWiFiService_GetAddresses(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			handle := NewMockWifiHandle(t)
+			handle := wifi.NewMockWifiHandle(t)
 			handle.On("Interfaces").Return(tc.interfaces, tc.mockErr).Once()
 
-			got, err := New(handle).GetAddresses()
+			got, err := wifi.New(handle).GetAddresses()
 
 			if tc.wantErr != "" {
 				require.EqualError(t, err, tc.wantErr)
 				require.ErrorIs(t, err, errInterfaces)
 				require.Nil(t, got)
+
 				return
 			}
 
@@ -115,15 +119,16 @@ func TestWiFiService_GetNames(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			handle := NewMockWifiHandle(t)
+			handle := wifi.NewMockWifiHandle(t)
 			handle.On("Interfaces").Return(tc.interfaces, tc.mockErr).Once()
 
-			got, err := New(handle).GetNames()
+			got, err := wifi.New(handle).GetNames()
 
 			if tc.wantErr != "" {
 				require.EqualError(t, err, tc.wantErr)
 				require.ErrorIs(t, err, errInterfaces)
 				require.Nil(t, got)
+
 				return
 			}
 
