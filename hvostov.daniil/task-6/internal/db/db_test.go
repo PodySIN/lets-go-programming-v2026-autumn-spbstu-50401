@@ -125,9 +125,11 @@ func TestDBService_Methods(t *testing.T) {
 					if tc.wantErr != "" {
 						require.Error(t, err)
 						require.Contains(t, err.Error(), tc.wantErr)
+
 						if tc.errIs != nil {
 							require.ErrorIs(t, err, tc.errIs)
 						}
+
 						require.Nil(t, got)
 						require.NoError(t, mock.ExpectationsWereMet())
 
